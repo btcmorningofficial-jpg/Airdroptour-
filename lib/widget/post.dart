@@ -32,8 +32,41 @@ class PostComponent extends StatelessWidget {
     this.isAdmin = false,
   });
 
+  Future<void> _adminDelete(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Delete post?'),
+        content: const Text('This post will be removed for everyone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await Post.remove(tag);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final card = _card(context);
+    if (!MyProfileData.isAdmin()) return card;
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPress: () => _adminDelete(context),
+      child: card,
+    );
+  }
+
+  Widget _card(BuildContext context) {
     return Container(
       margin: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       padding: EdgeInsets.all(10),
