@@ -6,7 +6,8 @@ workflows:
     environment:
       android_signing:
         - airdroptour_key
-      flutter: stable
+      flutter: 3.35.0
+      java: 17
       vars:
         PACKAGE_NAME: "com.airdroptour"
     scripts:
