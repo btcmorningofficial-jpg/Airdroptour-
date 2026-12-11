@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:airdrop/theme/color.dart';
 import 'package:airdrop/services/bybugdb_bridge.dart';
 import 'package:flutter/cupertino.dart';
@@ -32,8 +33,31 @@ class ImageNetworks extends StatefulWidget {
   State<ImageNetworks> createState() => _PersistentImageState();
 }
 
+class _ImgLimiter {
+  static int _active = 0;
+  static final List<Completer<void>> _queue = [];
+  static Future<void> acquire() async {
+    if (_active < 4) {
+      _active++;
+      return;
+    }
+    final c = Completer<void>();
+    _queue.add(c);
+    await c.future;
+  }
+
+  static void release() {
+    if (_queue.isNotEmpty) {
+      _queue.removeAt(0).complete();
+    } else {
+      _active--;
+    }
+  }
+}
+
 class _PersistentImageState extends State<ImageNetworks> {
   static final Map<String, Uint8List> _cache = {};
+  static const int _maxCache = 40;
   Uint8List? _bytes;
   bool _error = false;
 
@@ -54,28 +78,37 @@ class _PersistentImageState extends State<ImageNetworks> {
   }
 
   Future<void> _loadImage() async {
-    if (_cache.containsKey(parseURL(widget.urlsa))) {
-      _bytes = _cache[parseURL(widget.urlsa)];
+    final url = parseURL(widget.urlsa);
+    if (_cache.containsKey(url)) {
+      final b = _cache.remove(url)!;
+      _cache[url] = b;
+      _bytes = b;
       if (mounted) setState(() {});
       return;
     }
-
+    await _ImgLimiter.acquire();
     try {
+      if (!mounted) return;
       final response = await http.get(
-        Uri.parse(parseURL(widget.urlsa)),
+        Uri.parse(url),
         headers: {
           'User-Agent':
               'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         },
-      );
+      ).timeout(const Duration(seconds: 15));
       if (response.statusCode == 200) {
         _bytes = response.bodyBytes;
-        _cache[parseURL(widget.urlsa)] = _bytes!;
+        _cache[url] = _bytes!;
+        while (_cache.length > _maxCache) {
+          _cache.remove(_cache.keys.first);
+        }
       } else {
         _error = true;
       }
     } catch (_) {
       _error = true;
+    } finally {
+      _ImgLimiter.release();
     }
     if (mounted) setState(() {});
   }
@@ -88,7 +121,11 @@ class _PersistentImageState extends State<ImageNetworks> {
         width: widget.width,
         height: widget.height,
         fit: widget.fit,
+        cacheWidth: 700,
         gaplessPlayback: true,
+        errorBuilder: (c, e, s) =>
+            widget.errorWidget ??
+            Icon(Icons.broken_image, size: widget.width ?? 40),
       );
     } else if (_error) {
       return widget.errorWidget ??
