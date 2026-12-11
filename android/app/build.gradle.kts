@@ -25,7 +25,7 @@ android {
     defaultConfig {
         multiDexEnabled = true
         applicationId = "com.airdroptour"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
