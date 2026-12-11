@@ -1,3 +1,4 @@
+import 'package:airdrop/services/post_guard.dart';
 import 'package:airdrop/widget/snack.dart';
 import 'package:airdrop/page/add_rain.dart';
 import 'package:airdrop/page/admin/admin.dart';
@@ -837,7 +838,15 @@ void addPost(BuildContext context) {
                     GestureDetector(
                       onTap: () async {
                         if (postController.text.trim().isNotEmpty) {
-                          await Post.add();
+                  final guardMsg = PostGuard.check(
+                      postController.text,
+                      isAdmin: MyProfileData.isAdmin());
+                  if (guardMsg != null) {
+                    getErrorSnack(context, guardMsg);
+                    return;
+                  }
+                  PostGuard.markPosted(postController.text);
+                  await Post.add();
                           if (!context.mounted) return;
                           pop(context);
                         }
